@@ -15,6 +15,8 @@ GameObject:
   - component: {fileID: 7241773982391430694}
   - component: {fileID: 2617806044465912595}
   - component: {fileID: 5099618393228098402}
+  - component: {fileID: 3427755817481038513}
+  - component: {fileID: 3274302351961064912}
   m_Layer: 2
   m_Name: ALSCharacter
   m_TagString: Untagged
@@ -307,7 +309,52 @@ MonoBehaviour:
   maxLockSpeed: 2
   maxLockDistance: 0.35
   releaseTime: 0.15
+  releaseStepHeight: 0.06
   lockRotation: 1
+--- !u!114 &3427755817481038513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e4fe59dcbbfd85468f537a42da34a17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSOrientationWarp
+  maxAngle: 45
+  smoothTime: 0.12
+  minSpeed: 0.4
+  fullSpeed: 1.5
+  upperBodyCounterRotation: 0.6
+--- !u!114 &3274302351961064912
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50f124507817410419bfbe9cd78d2a64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSSecondaryMotion
+  banking: 1
+  bankAmount: 0.6
+  maxBankAngle: 10
+  bankSmoothTime: 0.25
+  followThrough: 1
+  followThroughAmount: 1
+  swayFrequency: 1.6
+  swayDamping: 0.4
+  lookIntoTurns: 1
+  maxLeadAngle: 30
+  leadSpineShare: 0.4
+  leadSmoothTime: 0.2
+  breathing: 1
+  breathsPerMinute: 15
+  breathAmount: 1.2
 --- !u!1001 &5533876445552089045
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -645,6 +692,7 @@ MonoBehaviour:
   stopBlendTime: 0.25
   phaseAwareStop: 1
   maxStopWait: 0.35
+  stopMinPlayRate: 0.9
   stanceBlendTime: 0.25
   gaitBlendInterpSpeed: 8
   directionBlendInterpSpeed: 10
@@ -810,7 +858,7 @@ MonoBehaviour:
   spineMaxTwist: 60
   enableFootIK: 1
   plantHeightTolerance: 0.04
-  plantMaxSpeed: 0.6
+  plantMinBackwardSpeed: 0.05
   ikTraceAboveFoot: 0.5
   ikTraceBelowFoot: 0.45
   maxFootTilt: 35

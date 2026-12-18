@@ -226,6 +226,9 @@ namespace ALSUnity
         public Transform HeadBone => head;
         public Transform NeckBone => neck;
         public Vector2 LeanAmount => lean;
+
+        /// <summary>Lean the character is easing toward (x = right, y = forward, -1..1).</summary>
+        public Vector2 LeanTarget { get; private set; }
         public float FootIKWeight => ikWeight;
         public Animator Animator => animator;
 
@@ -947,6 +950,7 @@ namespace ALSUnity
                 target = Vector2.ClampMagnitude(new Vector2(relative.x, relative.z) * multiplier, 1f);
             }
 
+            LeanTarget = target;
             lean.x = ALSMath.InterpTo(lean.x, target.x, dt, leanInterpSpeed);
             lean.y = ALSMath.InterpTo(lean.y, target.y, dt, leanInterpSpeed);
         }
