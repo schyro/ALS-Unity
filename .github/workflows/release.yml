@@ -1,0 +1,37 @@
+name: Release
+
+# Pushing a version tag (for example v0.1.0) builds ALS-Unity-<tag>.unitypackage from Assets/ALS and publishes
+# it as a GitHub Release. Unity is not needed: the package is assembled from the .meta files.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the tagged commit with LFS files
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the unitypackage
+        run: python Tools/build_unitypackage.py Assets/ALS "ALS-Unity-${GITHUB_REF_NAME}.unitypackage"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "ALS-Unity-${GITHUB_REF_NAME}.unitypackage" \
+            --title "ALS-Unity ${GITHUB_REF_NAME}" \
+            --notes-file .github/release-notes.md \
+            --generate-notes
