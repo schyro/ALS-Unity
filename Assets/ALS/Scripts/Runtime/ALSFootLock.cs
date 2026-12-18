@@ -17,6 +17,9 @@ namespace ALSUnity
         [Tooltip("A locked foot is released once the animated foot is this far (m) from it, so the leg never " +
                  "over-stretches.")]
         public float maxLockDistance = 0.35f;
+        [Tooltip("A locked foot is released once the animated foot has turned this far (degrees) away from it, " +
+                 "so the foot steps around with the body instead of staying twisted against the knee.")]
+        [Range(5f, 90f)] public float maxLockAngle = 30f;
         [Tooltip("Time (s) to blend a released foot back to its animated position.")]
         public float releaseTime = 0.18f;
         [Tooltip("A foot released while the animation still has it on the ground lifts this high (m) on its " +
@@ -75,7 +78,8 @@ namespace ALSUnity
                 foot.position = position;
                 foot.rotation = rotation;
             }
-            else if (foot.locked && (!down || Vector3.Distance(foot.position, position) > maxLockDistance))
+            else if (foot.locked && (!down || Vector3.Distance(foot.position, position) > maxLockDistance ||
+                                     YawBetween(foot.rotation, rotation) > maxLockAngle))
             {
                 // Released while the animation still has the foot down: step it over instead of sliding it.
                 foot.locked = false;
@@ -102,6 +106,13 @@ namespace ALSUnity
             {
                 rotation = Quaternion.Slerp(rotation, foot.rotation, weight);
             }
+        }
+
+        /// <summary>How far (degrees) <paramref name="to"/> is turned from <paramref name="from"/> around the up axis.</summary>
+        private static float YawBetween(Quaternion from, Quaternion to)
+        {
+            Vector3 turned = to * Quaternion.Inverse(from) * Vector3.forward;
+            return Vector3.Angle(Vector3.forward, ALSMath.Flatten(turned));
         }
     }
 }
