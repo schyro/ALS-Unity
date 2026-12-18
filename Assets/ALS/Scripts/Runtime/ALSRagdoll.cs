@@ -14,7 +14,7 @@ namespace ALSUnity
         public float totalMass = 75f;
         [Tooltip("Seconds used to blend from the ragdoll pose into the get-up animation.")]
         public float blendOutDuration = 0.45f;
-        [Header("Get-up alignment (set by the builder from the first frame of each get-up clip)")]
+        [Header("Get-up alignment (measured from the first frame of each get-up clip)")]
         [Tooltip("Yaw (degrees) of the hips-to-head direction, in character space, of the face-up get-up clip.")]
         public float faceUpHeadYaw = 180f;
         [Tooltip("Hips position, in character space, of the face-up get-up clip.")]

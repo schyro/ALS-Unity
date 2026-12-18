@@ -112,3 +112,7 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# Editor-specific and machine-generated files
+.vscode/
+ProjectSettings/PackageManager.policy

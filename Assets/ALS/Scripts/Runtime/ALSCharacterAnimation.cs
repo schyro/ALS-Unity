@@ -11,7 +11,7 @@ namespace ALSUnity
     [DefaultExecutionOrder(-20)]
     public class ALSCharacterAnimation : MonoBehaviour
     {
-        // Names match the states created by ALSAnimatorBuilder.
+        // Names match the states in the ALSCharacter Animator Controller.
         public enum AnimState
         {
             None,
@@ -32,7 +32,7 @@ namespace ALSUnity
             TurnRight180
         }
 
-        // Order of the clips in the standing locomotion blend (ALSAnimatorBuilder.MoveClips).
+        // Order of the clips in the standing locomotion blend of the Animator Controller.
         private enum MoveClip
         {
             WalkForward,
@@ -161,8 +161,8 @@ namespace ALSUnity
         [Header("Step smoothing")]
         public float stepSmoothSpeed = 12f;
 
-        // Clip data (seconds / degrees), filled in by the editor build step.
-        [Header("Clip data (set by the builder)")]
+        // Clip data (seconds / degrees), measured from the imported clips.
+        [Header("Clip data (measured from the imported clips)")]
         public float jumpStartLength = 1.333f;
         public float landLength = 1.267f;
         public float rollLength = 1.467f;

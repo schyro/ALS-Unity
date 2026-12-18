@@ -73,7 +73,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c72f1a117eaf49e4397d3242ae5ffe88, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ALSUnity.ALSCharacter
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSCharacter
   standingSettings:
     walkSpeed: 1.5
     runSpeed: 4
@@ -296,7 +296,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3d1f497e51b83a24ab8932b96abdfd71, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ALSUnity.ALSMantle
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSMantle
   groundedTraceSettings:
     maxLedgeHeight: 2.5
     minLedgeHeight: 0.4
@@ -451,7 +451,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3e9269548cf12174ba42dacdd03fbda6, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ALSUnity.ALSRagdoll
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSRagdoll
   totalMass: 75
   blendOutDuration: 0.45
   faceUpHeadYaw: 179.97763
@@ -469,7 +469,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 226282f458ee46a46812ce2287443804, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ALSUnity.ALSPlayerInput
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSPlayerInput
   mouseSensitivity: 0.12
   stickSensitivity: 160
   minPitch: -70
@@ -808,7 +808,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8f2632f4a75c98648a65c8850b6a75a8, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ALSUnity.ALSCharacterAnimation
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSCharacterAnimation
   moveBlendTime: 0.2
   stopBlendTime: 0.25
   stanceBlendTime: 0.25
