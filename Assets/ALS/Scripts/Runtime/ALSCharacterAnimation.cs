@@ -48,6 +48,14 @@ namespace ALSUnity
         [Header("Locomotion blending")]
         public float moveBlendTime = 0.2f;
         public float stopBlendTime = 0.25f;
+        [Tooltip("When the character stops, keep the stride going until a foot plants, then blend to idle from " +
+                 "that foot, instead of blending to idle mid-step.")]
+        public bool phaseAwareStop = true;
+        [Tooltip("Longest wait (s) for a foot to plant before blending to idle anyway.")]
+        public float maxStopWait = 0.35f;
+        [Tooltip("Lowest playback rate of the move cycle while stopping, so the last step lands promptly instead " +
+                 "of playing in slow motion.")]
+        public float stopMinPlayRate = 0.9f;
         public float stanceBlendTime = 0.25f;
         [Tooltip("How fast the walk / jog / sprint weights follow the speed.")]
         public float gaitBlendInterpSpeed = 8f;
@@ -148,6 +156,11 @@ namespace ALSUnity
 
         [Header("Foot IK")]
         public bool enableFootIK = true;
+        [Tooltip("A foot counts as planted while its animated height above the floor is below this (m).")]
+        public float plantHeightTolerance = 0.04f;
+        [Tooltip("While moving, a foot also has to travel backwards relative to the body (as a supporting foot " +
+                 "does in an in-place clip) faster than this (m/s) to count as planted.")]
+        public float plantMinBackwardSpeed = 0.05f;
         public float ikTraceAboveFoot = 0.5f;
         public float ikTraceBelowFoot = 0.45f;
         public float maxFootTilt = 35f;
@@ -189,7 +202,33 @@ namespace ALSUnity
         };
 
         public AnimState CurrentState { get; private set; } = AnimState.None;
+
+        /// <summary>True while the animated left foot is on the ground (found from the pose, no curves needed).</summary>
+        public bool LeftFootPlanted { get; private set; }
+
+        /// <summary>True while the animated right foot is on the ground.</summary>
+        public bool RightFootPlanted { get; private set; }
+
+        /// <summary>True while the animated left foot is low enough to touch the ground (height only).</summary>
+        public bool LeftFootDown { get; private set; }
+
+        /// <summary>True while the animated right foot is low enough to touch the ground (height only).</summary>
+        public bool RightFootDown { get; private set; }
+
+        /// <summary>True in the idle, move, landing and turn-in-place states.</summary>
+        public bool InLocomotionState => IsLocomotionState(CurrentState);
+
+        /// <summary>True in the turn-in-place states.</summary>
+        public bool InTurnState => IsTurnState(CurrentState);
+
+        /// <summary>Spine bones from the hips up (Spine, Chest, UpperChest where present).</summary>
+        public Transform[] SpineBones => spine;
+        public Transform HeadBone => head;
+        public Transform NeckBone => neck;
         public Vector2 LeanAmount => lean;
+
+        /// <summary>Lean the character is easing toward (x = right, y = forward, -1..1).</summary>
+        public Vector2 LeanTarget { get; private set; }
         public float FootIKWeight => ikWeight;
         public Animator Animator => animator;
 
@@ -207,6 +246,9 @@ namespace ALSUnity
         private int[] moveWeightParams;
         private int[] crouchWeightParams;
 
+        private readonly System.Collections.Generic.List<ALSAnimationModule> modules =
+            new System.Collections.Generic.List<ALSAnimationModule>();
+
         private ALSCharacter character;
         private Animator animator;
         private Transform head;
@@ -223,7 +265,6 @@ namespace ALSUnity
         private float sprintBlend;
         private float strideBlend;
         private Vector3 strideAxis = Vector3.forward;
-        private Vector3 stridePivot;
 
         // Current state timing
         private float stateTime;
@@ -256,6 +297,14 @@ namespace ALSUnity
         private float pelvisOffset;
         private FootIK leftFoot;
         private FootIK rightFoot;
+
+        // Foot contact detection
+        private float groundGoalHeight = float.MaxValue;
+        private Vector3 previousLeftGoal;
+        private Vector3 previousRightGoal;
+        private bool hasPreviousGoals;
+        private bool footPlantedThisFrame;
+        private float stopWaitTime;
 
         private struct FootIK
         {
@@ -321,6 +370,20 @@ namespace ALSUnity
                 character.Jumped -= OnJumped;
                 character.Landed -= OnLanded;
             }
+        }
+
+        public void RegisterModule(ALSAnimationModule module)
+        {
+            if (!modules.Contains(module))
+            {
+                modules.Add(module);
+                modules.Sort((a, b) => a.Order.CompareTo(b.Order));
+            }
+        }
+
+        public void UnregisterModule(ALSAnimationModule module)
+        {
+            modules.Remove(module);
         }
 
         private void Start()
@@ -437,16 +500,41 @@ namespace ALSUnity
                 desired = shouldMove ? AnimState.Move : AnimState.Idle;
             }
 
+            if (desired == AnimState.Idle && CurrentState == AnimState.Move && WaitForFootPlant(dt))
+            {
+                return;
+            }
+            stopWaitTime = 0f;
+
             if (desired != CurrentState)
             {
                 SetState(desired, GetBlendTime(CurrentState, desired));
             }
         }
 
+        /// <summary>
+        /// Phase-aware stop: keeps the move cycle running until a foot comes down (or both are down), so the
+        /// blend to idle starts from a planted foot instead of from mid-step.
+        /// </summary>
+        private bool WaitForFootPlant(float dt)
+        {
+            if (!phaseAwareStop || !enableFootIK || ikWeight < 0.5f)
+            {
+                return false;
+            }
+            stopWaitTime += dt;
+            bool bothDown = LeftFootPlanted && RightFootPlanted;
+            return stopWaitTime < maxStopWait && !footPlantedThisFrame && !bothDown;
+        }
+
         private bool ShouldMove()
         {
             // Enable Movement Animations if IsMoving and HasMovementInput, or if the Speed is greater than 1.5 m/s.
-            return (character.IsMoving && character.HasMovementInput) || character.Speed > 1.5f;
+            // Once moving, input alone keeps the movement animation: reversing passes through zero speed, and
+            // dropping to idle for that moment makes the legs pop.
+            bool moving = CurrentState == AnimState.Move || CurrentState == AnimState.CrouchMove;
+            return (character.IsMoving && character.HasMovementInput) || character.Speed > 1.5f ||
+                   (moving && character.HasMovementInput);
         }
 
         private float GetBlendTime(AnimState from, AnimState to)
@@ -526,7 +614,7 @@ namespace ALSUnity
 
             // Walk -> jog -> sprint over the speed. Each blend is finished well before the next gait speed is
             // reached, so that every gait mostly shows its own clip.
-            ALSMovementSettings standing = character.standingSettings;
+            ALSMovementSettings standing = character.StandingSettings;
             float runTarget = Mathf.InverseLerp(standing.walkSpeed * 1.1f,
                 Mathf.Lerp(standing.walkSpeed, standing.runSpeed, 0.5f), speed);
             float sprintTarget = Mathf.InverseLerp(standing.runSpeed * 1.08f,
@@ -570,7 +658,10 @@ namespace ALSUnity
                 stride = Mathf.Pow(Mathf.Max(ratio, 1e-4f), ratio < 1f ? shortStrideShare : longStrideShare);
                 stride = Mathf.Clamp(stride, minStrideScale, crouching ? maxCrouchStrideScale : maxStrideScale);
             }
-            float rate = Mathf.Clamp(ratio / stride, minPlayRate, maxPlayRate);
+            bool stopping = !character.HasMovementInput &&
+                            (CurrentState == AnimState.Move || CurrentState == AnimState.CrouchMove);
+            float rate = Mathf.Clamp(ratio / stride, stopping ? Mathf.Max(minPlayRate, stopMinPlayRate) : minPlayRate,
+                maxPlayRate);
             StrideScale = ALSMath.InterpTo(StrideScale, stride, dt, strideInterpSpeed);
             PlayRate = ALSMath.InterpTo(PlayRate, rate, dt, strideInterpSpeed);
             animator.SetFloat(MoveRateParam, PlayRate);
@@ -859,6 +950,7 @@ namespace ALSUnity
                 target = Vector2.ClampMagnitude(new Vector2(relative.x, relative.z) * multiplier, 1f);
             }
 
+            LeanTarget = target;
             lean.x = ALSMath.InterpTo(lean.x, target.x, dt, leanInterpSpeed);
             lean.y = ALSMath.InterpTo(lean.y, target.y, dt, leanInterpSpeed);
         }
@@ -899,6 +991,13 @@ namespace ALSUnity
             // Lean around the feet on the ground and around the hips in the air.
             float pivotHeight = character.MovementState == ALSMovementState.InAir ? airLeanPivotHeight : 0f;
             Vector3 pivot = new Vector3(0f, pivotHeight, 0f);
+            if (leanAllowed)
+            {
+                foreach (ALSAnimationModule module in modules)
+                {
+                    module.ModifyModelTilt(ref tilt, ref pivot, dt);
+                }
+            }
             transform.localRotation = tilt;
             transform.localPosition = baseLocalPosition + Vector3.up * stepOffset + (pivot - tilt * pivot);
         }
@@ -915,6 +1014,11 @@ namespace ALSUnity
             }
 
             float dt = Time.deltaTime;
+            foreach (ALSAnimationModule module in modules)
+            {
+                module.OnPoseLateUpdate(dt);
+            }
+
             bool grounded = character.MovementState == ALSMovementState.Grounded && IsLocomotionState(CurrentState);
             bool allowed = character.MovementAction == ALSMovementAction.None &&
                            (grounded || character.MovementState == ALSMovementState.InAir);
@@ -987,6 +1091,7 @@ namespace ALSUnity
 
         private void UpdateFootIK(float dt, bool active)
         {
+            footPlantedThisFrame = false;
             ikWeight = ALSMath.InterpTo(ikWeight, active ? 1f : 0f, dt, ikWeightInterpSpeed);
             if (ikWeight <= 0.001f)
             {
@@ -994,19 +1099,42 @@ namespace ALSUnity
                 leftFoot.offset = rightFoot.offset = 0f;
                 leftFoot.rotation = rightFoot.rotation = Quaternion.identity;
                 pelvisOffset = 0f;
+                LeftFootPlanted = RightFootPlanted = false;
+                LeftFootDown = RightFootDown = false;
+                hasPreviousGoals = false;
+                foreach (ALSAnimationModule module in modules)
+                {
+                    module.ResetPose();
+                }
                 return;
+            }
+
+            Vector3 animatedBody = animator.bodyPosition;
+            Quaternion animatedBodyRotation = animator.bodyRotation;
+            var pose = new ALSLegPose
+            {
+                bodyPosition = animatedBody,
+                bodyRotation = animatedBodyRotation,
+                leftFootPosition = animator.GetIKPosition(AvatarIKGoal.LeftFoot),
+                leftFootRotation = animator.GetIKRotation(AvatarIKGoal.LeftFoot),
+                rightFootPosition = animator.GetIKPosition(AvatarIKGoal.RightFoot),
+                rightFootRotation = animator.GetIKRotation(AvatarIKGoal.RightFoot),
+                travelAxis = strideAxis
+            };
+            foreach (ALSAnimationModule module in modules)
+            {
+                module.ModifyAnimatedPose(ref pose, dt);
             }
 
             // Stride length: move the feet toward / away from the body along the direction of travel.
             float stride = Mathf.Lerp(1f, StrideScale, strideBlend);
-            stridePivot = animator.bodyPosition;
-            Vector3 leftPosition = ScaleStride(animator.GetIKPosition(AvatarIKGoal.LeftFoot), stride);
-            Vector3 rightPosition = ScaleStride(animator.GetIKPosition(AvatarIKGoal.RightFoot), stride);
-            Quaternion leftRotation = animator.GetIKRotation(AvatarIKGoal.LeftFoot);
-            Quaternion rightRotation = animator.GetIKRotation(AvatarIKGoal.RightFoot);
+            pose.leftFootPosition = ScaleStride(pose.leftFootPosition, pose.bodyPosition, pose.travelAxis, stride);
+            pose.rightFootPosition = ScaleStride(pose.rightFootPosition, pose.bodyPosition, pose.travelAxis, stride);
 
-            UpdateFootOffset(ref leftFoot, leftPosition, dt);
-            UpdateFootOffset(ref rightFoot, rightPosition, dt);
+            UpdateFootContacts(pose.leftFootPosition, pose.rightFootPosition, dt);
+
+            UpdateFootOffset(ref leftFoot, pose.leftFootPosition, dt);
+            UpdateFootOffset(ref rightFoot, pose.rightFootPosition, dt);
 
             // Set the new Pelvis Target to be the lowest Foot Offset, and interp the current offset to it at
             // different speeds based on whether the new target is above or below the current one.
@@ -1015,16 +1143,68 @@ namespace ALSUnity
             pelvisOffset = ALSMath.InterpTo(pelvisOffset, pelvisTarget, dt, pelvisSpeed);
 
             float strideDrop = Mathf.Max(0f, stride - 1f) * pelvisDropPerStride;
-            animator.bodyPosition += Vector3.up * ((pelvisOffset - landDip - strideDrop) * ikWeight);
+            pose.bodyPosition += Vector3.up * (pelvisOffset - landDip - strideDrop);
+            pose.leftFootPosition += Vector3.up * leftFoot.offset;
+            pose.leftFootRotation = leftFoot.rotation * pose.leftFootRotation;
+            pose.rightFootPosition += Vector3.up * rightFoot.offset;
+            pose.rightFootRotation = rightFoot.rotation * pose.rightFootRotation;
 
-            ApplyFoot(AvatarIKGoal.LeftFoot, leftFoot, leftPosition, leftRotation);
-            ApplyFoot(AvatarIKGoal.RightFoot, rightFoot, rightPosition, rightRotation);
+            foreach (ALSAnimationModule module in modules)
+            {
+                module.ModifyFinalPose(ref pose, dt);
+            }
+
+            animator.bodyPosition = Vector3.Lerp(animatedBody, pose.bodyPosition, ikWeight);
+            animator.bodyRotation = Quaternion.Slerp(animatedBodyRotation, pose.bodyRotation, ikWeight);
+            ApplyFoot(AvatarIKGoal.LeftFoot, pose.leftFootPosition, pose.leftFootRotation);
+            ApplyFoot(AvatarIKGoal.RightFoot, pose.rightFootPosition, pose.rightFootRotation);
         }
 
-        private Vector3 ScaleStride(Vector3 footPosition, float stride)
+        private static Vector3 ScaleStride(Vector3 footPosition, Vector3 pivot, Vector3 axis, float stride)
         {
-            float along = Vector3.Dot(footPosition - stridePivot, strideAxis);
-            return footPosition + strideAxis * (along * (stride - 1f));
+            float along = Vector3.Dot(footPosition - pivot, axis);
+            return footPosition + axis * (along * (stride - 1f));
+        }
+
+        /// <summary>
+        /// Finds which animated feet are on the ground: low enough above the floor and, while moving, travelling
+        /// backwards relative to the body (the supporting foot of an in-place cycle does, the swinging foot moves
+        /// forwards). This holds whatever the stride and playback rate are, and needs no authored curves.
+        /// </summary>
+        private void UpdateFootContacts(Vector3 leftGoal, Vector3 rightGoal, float dt)
+        {
+            float floorY = transform.position.y;
+            float leftHeight = leftGoal.y - floorY;
+            float rightHeight = rightGoal.y - floorY;
+
+            // The resting foot height comes from the idle pose, the lowest the feet get while standing.
+            if (CurrentState == AnimState.Idle && stateTime > stopBlendTime)
+            {
+                groundGoalHeight = Mathf.Min(groundGoalHeight, Mathf.Min(leftHeight, rightHeight));
+            }
+            float plantHeight = (groundGoalHeight < float.MaxValue ? groundGoalHeight : Mathf.Min(leftHeight, rightHeight)) +
+                                plantHeightTolerance;
+
+            // Goals relative to the character, so the capsule's own movement does not count.
+            Vector3 root = transform.position;
+            Vector3 leftLocal = leftGoal - root;
+            Vector3 rightLocal = rightGoal - root;
+            bool checkDirection = (CurrentState == AnimState.Move || CurrentState == AnimState.CrouchMove) &&
+                                  hasPreviousGoals && dt > 0f;
+            float minBackward = plantMinBackwardSpeed * dt;
+            LeftFootDown = leftHeight < plantHeight;
+            RightFootDown = rightHeight < plantHeight;
+            bool left = leftHeight < plantHeight &&
+                        (!checkDirection || Vector3.Dot(leftLocal - previousLeftGoal, strideAxis) < -minBackward);
+            bool right = rightHeight < plantHeight &&
+                         (!checkDirection || Vector3.Dot(rightLocal - previousRightGoal, strideAxis) < -minBackward);
+
+            footPlantedThisFrame = (left && !LeftFootPlanted) || (right && !RightFootPlanted);
+            LeftFootPlanted = left;
+            RightFootPlanted = right;
+            previousLeftGoal = leftLocal;
+            previousRightGoal = rightLocal;
+            hasPreviousGoals = true;
         }
 
         private void UpdateFootOffset(ref FootIK foot, Vector3 footPosition, float dt)
@@ -1054,12 +1234,12 @@ namespace ALSUnity
             foot.rotation = ALSMath.InterpTo(foot.rotation, targetRotation, dt, 30f);
         }
 
-        private void ApplyFoot(AvatarIKGoal goal, FootIK foot, Vector3 animatedPosition, Quaternion animatedRotation)
+        private void ApplyFoot(AvatarIKGoal goal, Vector3 position, Quaternion rotation)
         {
             animator.SetIKPositionWeight(goal, ikWeight);
             animator.SetIKRotationWeight(goal, ikWeight);
-            animator.SetIKPosition(goal, animatedPosition + Vector3.up * foot.offset);
-            animator.SetIKRotation(goal, foot.rotation * animatedRotation);
+            animator.SetIKPosition(goal, position);
+            animator.SetIKRotation(goal, rotation);
         }
     }
 }

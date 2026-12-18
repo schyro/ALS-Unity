@@ -78,6 +78,72 @@ namespace ALSUnity
             return Quaternion.Slerp(current, target, Mathf.Clamp01(deltaTime * speed));
         }
 
+        // ------------------------------------------------------------------------------------------
+        // Critically damped springs (exact solution, see theorangeduck.com "Spring-It-On"). They reach the
+        // target without overshoot, ease in and out, and give the same result at any frame rate.
+        // ------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// Time a critically damped spring starting at rest takes to cover 90% of a change, in half-lives
+        /// ((1 + x) e^-x = 0.1 solved for x, divided by the damping 2 ln 2).
+        /// </summary>
+        public const float Spring90PercentInHalfLives = 2.807f;
+
+        /// <summary>Half-life (s) of a spring that covers 90% of a change from rest in <paramref name="seconds"/>.</summary>
+        public static float HalfLifeFromTime90(float seconds)
+        {
+            return Mathf.Max(1e-4f, seconds) / Spring90PercentInHalfLives;
+        }
+
+        /// <summary>Damping factor y of a spring with the given half-life (the decay is e^(-y t)).</summary>
+        public static float SpringDamping(float halfLife)
+        {
+            return 2f * 0.69314718f / Mathf.Max(1e-5f, halfLife);
+        }
+
+        /// <summary>
+        /// Moves <paramref name="value"/> toward <paramref name="target"/> with a critically damped spring.
+        /// <paramref name="rate"/> is the spring's own rate of change and must be kept between calls.
+        /// </summary>
+        public static void SpringTo(ref Vector3 value, ref Vector3 rate, Vector3 target, float halfLife, float deltaTime)
+        {
+            float y = SpringDamping(halfLife);
+            Vector3 j0 = value - target;
+            Vector3 j1 = rate + j0 * y;
+            float eydt = Mathf.Exp(-y * deltaTime);
+            value = eydt * (j0 + j1 * deltaTime) + target;
+            rate = eydt * (rate - j1 * y * deltaTime);
+        }
+
+        /// <inheritdoc cref="SpringTo(ref Vector3, ref Vector3, Vector3, float, float)"/>
+        public static void SpringTo(ref float value, ref float rate, float target, float halfLife, float deltaTime)
+        {
+            float y = SpringDamping(halfLife);
+            float j0 = value - target;
+            float j1 = rate + j0 * y;
+            float eydt = Mathf.Exp(-y * deltaTime);
+            value = eydt * (j0 + j1 * deltaTime) + target;
+            rate = eydt * (rate - j1 * y * deltaTime);
+        }
+
+        /// <summary>
+        /// Damped spring that may overshoot. <paramref name="frequency"/> is in Hz and <paramref name="dampingRatio"/>
+        /// is 1 for no overshoot and lower for more bounce. Stable at any frame rate (semi-implicit, sub-stepped).
+        /// </summary>
+        public static void SpringToUnderdamped(ref float value, ref float rate, float target, float frequency,
+            float dampingRatio, float deltaTime)
+        {
+            float omega = 2f * Mathf.PI * Mathf.Max(0.01f, frequency);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(deltaTime / (1f / 120f)));
+            float h = deltaTime / steps;
+            for (int i = 0; i < steps; i++)
+            {
+                float acceleration = omega * omega * (target - value) - 2f * dampingRatio * omega * rate;
+                rate += acceleration * h;
+                value += rate * h;
+            }
+        }
+
         // FMath::GetMappedRangeValueClamped
         public static float MapRangeClamped(float inA, float inB, float outA, float outB, float value)
         {

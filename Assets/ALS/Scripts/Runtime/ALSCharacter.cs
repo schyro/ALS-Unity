@@ -12,9 +12,9 @@ namespace ALSUnity
     public class ALSCharacter : MonoBehaviour
     {
         [Header("Movement")]
-        public ALSMovementSettings standingSettings = new ALSMovementSettings(1.5f, 4f, 6.5f);
-        public ALSMovementSettings crouchingSettings = new ALSMovementSettings(0.9f, 1.5f, 1.5f);
-        public ALSMovementModel movementModel = new ALSMovementModel();
+        [Tooltip("Gait speeds, acceleration and turning. Swap it to change how the character feels; the built-in " +
+                 "defaults are used when it is empty.")]
+        public ALSLocomotionProfile profile;
 
         [Header("Air")]
         public float jumpVelocity = 6f;
@@ -78,7 +78,14 @@ namespace ALSUnity
         public Vector3 Velocity { get; private set; }
         public Vector3 Acceleration { get; private set; }
         public Vector3 CurrentAcceleration { get; private set; }
+
+        /// <summary>
+        /// Peak acceleration (m/s²) the movement can produce when speeding up to the current top speed. The
+        /// animation layer normalizes the lean with it.
+        /// </summary>
         public float MaxAcceleration { get; private set; } = 20f;
+
+        /// <summary>Peak deceleration (m/s²) the movement can produce when stopping from the current top speed.</summary>
         public float MaxBrakingDeceleration { get; private set; } = 15f;
         public float Speed { get; private set; }
         public bool IsMoving { get; private set; }
@@ -121,7 +128,25 @@ namespace ALSUnity
         public float PendingStepOffset { get; set; }
 
         public bool IsRightShoulder { get; private set; } = true;
-        public ALSMovementSettings CurrentSettings => Stance == ALSStance.Crouching ? crouchingSettings : standingSettings;
+        /// <summary>The assigned locomotion profile, or the built-in defaults when none is assigned.</summary>
+        public ALSLocomotionProfile Profile
+        {
+            get
+            {
+                if (profile != null)
+                {
+                    return profile;
+                }
+                if (defaultProfile == null)
+                {
+                    defaultProfile = ALSLocomotionProfile.CreateDefault();
+                }
+                return defaultProfile;
+            }
+        }
+
+        public ALSMovementSettings CurrentSettings => Profile.GetSettings(Stance);
+        public ALSMovementSettings StandingSettings => Profile.standing;
         public CharacterController Controller => controller;
         public ALSCharacterAnimation Animation => anim;
         public ALSMantle Mantle => mantle;
@@ -141,12 +166,14 @@ namespace ALSUnity
         private ALSMantle mantle;
         private ALSRagdoll ragdoll;
 
+        private ALSLocomotionProfile defaultProfile;
         private Vector3 previousVelocity;
+        // Rate of change of the ground velocity spring; cleared whenever the velocity is set from outside.
+        private Vector3 velocityRate;
         private float previousAimYaw;
         private float verticalVelocity;
         private bool wantsToCrouch;
-        private float brakingFrictionFactor;
-        private float landFrictionTimer;
+        private float landStopTimer;
         private float lastStanceInputTime = -10f;
         private float actionTimer;
         private bool aiming;
@@ -257,6 +284,7 @@ namespace ALSUnity
             }
             PrevMovementState = MovementState;
             MovementState = newState;
+            velocityRate = Vector3.zero;
 
             if (MovementState == ALSMovementState.InAir)
             {
@@ -289,6 +317,7 @@ namespace ALSUnity
             }
             ALSMovementAction prev = MovementAction;
             MovementAction = newAction;
+            velocityRate = Vector3.zero;
 
             // Make the character crouch if performing a roll.
             if (MovementAction == ALSMovementAction.Rolling)
@@ -498,6 +527,7 @@ namespace ALSUnity
             TargetYaw = yaw;
             Velocity = Vector3.zero;
             previousVelocity = Vector3.zero;
+            velocityRate = Vector3.zero;
             verticalVelocity = 0f;
         }
 
@@ -641,13 +671,9 @@ namespace ALSUnity
 
         private void UpdateTimers(float dt)
         {
-            if (landFrictionTimer > 0f)
+            if (landStopTimer > 0f)
             {
-                landFrictionTimer -= dt;
-                if (landFrictionTimer <= 0f)
-                {
-                    brakingFrictionFactor = 0f;
-                }
+                landStopTimer -= dt;
             }
 
             if (MovementAction == ALSMovementAction.Rolling || MovementAction == ALSMovementAction.GettingUp)
@@ -681,9 +707,8 @@ namespace ALSUnity
                 LastVelocityYaw = ALSMath.YawOf(horizontal);
             }
 
-            // The Movement Input Amount is equal to the current acceleration divided by the max acceleration
-            // so that it has a range of 0-1.
-            MovementInputAmount = MaxAcceleration > 0f ? CurrentAcceleration.magnitude / MaxAcceleration : 0f;
+            // The Movement Input Amount is the stick deflection (0-1) that drives the current acceleration.
+            MovementInputAmount = GetInputDirection().magnitude;
             HasMovementInput = MovementInputAmount > 0f;
             if (HasMovementInput)
             {
@@ -730,23 +755,21 @@ namespace ALSUnity
 
         private void GroundMove(float dt)
         {
-            // Update acceleration, deceleration and friction using the movement curves.
-            float mappedSpeed = GetMappedSpeed();
-            MaxAcceleration = movementModel.maxAcceleration.Evaluate(mappedSpeed);
-            MaxBrakingDeceleration = movementModel.brakingDeceleration.Evaluate(mappedSpeed);
-            float friction = movementModel.groundFriction.Evaluate(mappedSpeed);
-
-            CurrentAcceleration = GetInputDirection() * MaxAcceleration;
-
+            Vector3 input = GetInputDirection();
+            float maxSpeed = GetMaxGroundSpeed(input);
             Vector3 horizontal = ALSMath.Flatten(Velocity);
+            UpdateAccelerationLimits(Mathf.Max(maxSpeed, horizontal.magnitude));
+            CurrentAcceleration = input * MaxAcceleration;
+
             bool rootMotion = MovementAction == ALSMovementAction.Rolling || MovementAction == ALSMovementAction.GettingUp;
             if (rootMotion && anim != null)
             {
                 horizontal = ALSMath.Flatten(anim.ConsumeRootMotion()) / dt;
+                velocityRate = Vector3.zero;
             }
             else
             {
-                CalcVelocity(ref horizontal, CurrentAcceleration, GetMaxGroundSpeed(), friction, MaxBrakingDeceleration, dt);
+                SpringGroundVelocity(ref horizontal, input * maxSpeed, dt);
             }
 
             // Walk along the ground plane so the horizontal speed stays the same on slopes.
@@ -791,18 +814,65 @@ namespace ALSUnity
             bool blocked = actual.sqrMagnitude < horizontal.sqrMagnitude * 0.81f;
             blockedTime = blocked ? blockedTime + dt : 0f;
             bool wasMoving = Velocity.sqrMagnitude > 1f;
-            Velocity = blocked && wasMoving && blockedTime < BlockedTolerance ? horizontal : actual;
+            bool keepPlanned = blocked && wasMoving && blockedTime < BlockedTolerance;
+            Velocity = keepPlanned ? horizontal : actual;
+            if (blocked && !keepPlanned)
+            {
+                // A wall took the speed away: start the spring again from the speed that is left.
+                velocityRate = Vector3.zero;
+            }
         }
 
-        private float GetMaxGroundSpeed()
+        /// <summary>
+        /// Publishes the peak acceleration / deceleration the velocity spring produces for a change of
+        /// <paramref name="speedRange"/> (a critically damped spring peaks at change * damping / e).
+        /// </summary>
+        private void UpdateAccelerationLimits(float speedRange)
+        {
+            float mappedSpeed = GetMappedSpeed();
+            ALSLocomotionProfile p = Profile;
+            float range = Mathf.Max(speedRange, 0.5f);
+            MaxAcceleration = range * ALSMath.SpringDamping(p.GetAccelerationHalfLife(mappedSpeed)) / 2.7182818f;
+            MaxBrakingDeceleration = range * ALSMath.SpringDamping(p.GetDecelerationHalfLife(mappedSpeed)) / 2.7182818f;
+        }
+
+        /// <summary>
+        /// Moves the ground velocity toward the target velocity with a critically damped spring: it eases into
+        /// and out of every change, so starts, stops and turns carry weight, and the timing is the same at any
+        /// frame rate. Speeding up and slowing down use their own times from the profile.
+        /// </summary>
+        private void SpringGroundVelocity(ref Vector3 velocity, Vector3 target, float dt)
+        {
+            ALSLocomotionProfile p = Profile;
+            float mappedSpeed = GetMappedSpeed();
+            float speed = velocity.magnitude;
+            // Slowing down when the target is slower than the current speed, or points away from it.
+            bool slowingDown = target.magnitude < speed - 0.05f || Vector3.Dot(target, velocity) < 0f;
+            float halfLife = slowingDown ? p.GetDecelerationHalfLife(mappedSpeed) : p.GetAccelerationHalfLife(mappedSpeed);
+            if (slowingDown && landStopTimer > 0f && target.sqrMagnitude < 1e-6f)
+            {
+                halfLife *= p.landingStopScale;
+            }
+
+            ALSMath.SpringTo(ref velocity, ref velocityRate, target, halfLife, dt);
+
+            // The spring only approaches zero; settle once the remaining speed is not visible.
+            if (target.sqrMagnitude < 1e-6f && velocity.sqrMagnitude < 0.05f * 0.05f)
+            {
+                velocity = Vector3.zero;
+                velocityRate = Vector3.zero;
+            }
+        }
+
+        private float GetMaxGroundSpeed(Vector3 input)
         {
             float maxSpeed = CurrentSettings.GetSpeedForGait(AllowedGait);
-            if (RotationMode == ALSRotationMode.VelocityDirection || CurrentAcceleration.sqrMagnitude < 1e-6f)
+            if (RotationMode == ALSRotationMode.VelocityDirection || input.sqrMagnitude < 1e-6f)
             {
                 return maxSpeed;
             }
 
-            float delta = Mathf.Abs(Mathf.DeltaAngle(AimingYaw, ALSMath.YawOf(CurrentAcceleration)));
+            float delta = Mathf.Abs(Mathf.DeltaAngle(AimingYaw, ALSMath.YawOf(input)));
             if (RotationMode == ALSRotationMode.Aiming)
             {
                 // Walk while aiming. The side steps of the animation set are slower than its walk.
@@ -898,97 +968,6 @@ namespace ALSUnity
                 }
             }
             controller.stepOffset = stepOffset;
-        }
-
-        // UCharacterMovementComponent::CalcVelocity
-        private void CalcVelocity(ref Vector3 velocity, Vector3 acceleration, float maxSpeed, float friction,
-            float brakingDeceleration, float dt)
-        {
-            bool zeroAcceleration = acceleration.sqrMagnitude < 1e-8f;
-            bool velocityOverMax = IsExceedingMaxSpeed(velocity, maxSpeed);
-
-            if (zeroAcceleration || velocityOverMax)
-            {
-                // Only apply braking if there is no acceleration, or we are over our max speed and need to slow down to it.
-                Vector3 oldVelocity = velocity;
-                ApplyVelocityBraking(ref velocity, friction * brakingFrictionFactor, brakingDeceleration, dt);
-
-                // Don't allow braking to lower us below max speed if we started above it.
-                if (velocityOverMax && velocity.sqrMagnitude < maxSpeed * maxSpeed &&
-                    Vector3.Dot(acceleration, oldVelocity) > 0f)
-                {
-                    velocity = oldVelocity.normalized * maxSpeed;
-                }
-            }
-            else
-            {
-                // Friction affects our ability to change direction.
-                Vector3 accelDir = acceleration.normalized;
-                float velSize = velocity.magnitude;
-                velocity -= (velocity - accelDir * velSize) * Mathf.Min(dt * friction, 1f);
-            }
-
-            if (!zeroAcceleration)
-            {
-                float newMaxSpeed = IsExceedingMaxSpeed(velocity, maxSpeed) ? velocity.magnitude : maxSpeed;
-                velocity += acceleration * dt;
-                velocity = Vector3.ClampMagnitude(velocity, newMaxSpeed);
-            }
-        }
-
-        private static bool IsExceedingMaxSpeed(Vector3 velocity, float maxSpeed)
-        {
-            // Allow 1% error tolerance, to account for numeric imprecision.
-            maxSpeed = Mathf.Max(0f, maxSpeed);
-            return velocity.sqrMagnitude > maxSpeed * maxSpeed * 1.01f * 1.01f;
-        }
-
-        // UCharacterMovementComponent::ApplyVelocityBraking
-        private static void ApplyVelocityBraking(ref Vector3 velocity, float friction, float brakingDeceleration, float dt)
-        {
-            if (velocity.sqrMagnitude < 1e-12f)
-            {
-                velocity = Vector3.zero;
-                return;
-            }
-
-            friction = Mathf.Max(0f, friction);
-            brakingDeceleration = Mathf.Max(0f, brakingDeceleration);
-            bool zeroFriction = friction == 0f;
-            bool zeroBraking = brakingDeceleration == 0f;
-            if (zeroFriction && zeroBraking)
-            {
-                return;
-            }
-
-            Vector3 oldVelocity = velocity;
-            Vector3 revAccel = zeroBraking ? Vector3.zero : -brakingDeceleration * velocity.normalized;
-
-            // Subdivide braking to get reasonably consistent results at lower frame rates.
-            const float maxTimeStep = 1f / 33f;
-            float remaining = dt;
-            while (remaining >= 1e-6f)
-            {
-                float step = remaining > maxTimeStep && !zeroFriction ? Mathf.Min(maxTimeStep, remaining * 0.5f) : remaining;
-                remaining -= step;
-
-                velocity += (-friction * velocity + revAccel) * step;
-
-                // Don't reverse direction.
-                if (Vector3.Dot(velocity, oldVelocity) <= 0f)
-                {
-                    velocity = Vector3.zero;
-                    return;
-                }
-            }
-
-            // Clamp to zero if nearly zero, or if below min threshold and braking.
-            const float brakeToStopVelocity = 0.1f;
-            if (velocity.sqrMagnitude <= 1e-8f ||
-                (!zeroBraking && velocity.sqrMagnitude <= brakeToStopVelocity * brakeToStopVelocity))
-            {
-                velocity = Vector3.zero;
-            }
         }
 
         /// <summary>
@@ -1275,13 +1254,12 @@ namespace ALSUnity
 
         private float CalculateGroundedRotationRate()
         {
-            // Calculate the rotation rate by using the current Rotation Rate Curve in the Movement Settings.
-            // Using the curve in conjunction with the mapped speed gives you a high level of control over the
-            // rotation rates for each speed. Increase the speed if the camera is rotating quickly for more
-            // responsive rotation.
-            float curveValue = movementModel.rotationRate.Evaluate(GetMappedSpeed());
-            float clampedAimYawRate = ALSMath.MapRangeClamped(0f, 300f, 1f, 3f, AimYawRate);
-            return curveValue * clampedAimYawRate;
+            // The turn speed of the profile for the current speed, raised while the camera swings around
+            // quickly so the character keeps up with it.
+            ALSLocomotionProfile p = Profile;
+            float turnSpeed = p.GetTurnSpeed(GetMappedSpeed());
+            float cameraBoost = ALSMath.MapRangeClamped(0f, 300f, 1f, p.fastCameraTurnBoost, AimYawRate);
+            return turnSpeed * cameraBoost;
         }
 
         private void LimitRotation(float aimYawMin, float aimYawMax, float interpSpeed, float dt)
@@ -1319,9 +1297,8 @@ namespace ALSUnity
             }
             else
             {
-                // Brake harder for half a second after landing, more so without movement input.
-                brakingFrictionFactor = MoveInput.sqrMagnitude > 0.01f ? 0.5f : 3f;
-                landFrictionTimer = 0.5f;
+                // Stop quicker for half a second after landing without movement input.
+                landStopTimer = 0.5f;
             }
         }
     }

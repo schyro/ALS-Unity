@@ -14,6 +14,9 @@ GameObject:
   - component: {fileID: 1001401512490651205}
   - component: {fileID: 7241773982391430694}
   - component: {fileID: 2617806044465912595}
+  - component: {fileID: 5099618393228098402}
+  - component: {fileID: 3427755817481038513}
+  - component: {fileID: 3274302351961064912}
   m_Layer: 2
   m_Name: ALSCharacter
   m_TagString: Untagged
@@ -74,192 +77,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c72f1a117eaf49e4397d3242ae5ffe88, type: 3}
   m_Name: 
   m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSCharacter
-  standingSettings:
-    walkSpeed: 1.5
-    runSpeed: 4
-    sprintSpeed: 6.5
-  crouchingSettings:
-    walkSpeed: 0.9
-    runSpeed: 1.5
-    sprintSpeed: 1.5
-  movementModel:
-    maxAcceleration:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 20
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 20
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 2
-        value: 20
-        inSlope: 0
-        outSlope: -125.00012
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 2.1
-        value: 7.5
-        inSlope: -125.00012
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 3
-        value: 7.5
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    brakingDeceleration:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 15
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 15
-        inSlope: 0
-        outSlope: -2.5
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 2
-        value: 12.5
-        inSlope: -2.5
-        outSlope: -7.5
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 3
-        value: 5
-        inSlope: -7.5
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    groundFriction:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 5
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 5
-        inSlope: 0
-        outSlope: -1
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 2
-        value: 4
-        inSlope: -1
-        outSlope: -3.5
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 3
-        value: 0.5
-        inSlope: -3.5
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
-    rotationRate:
-      serializedVersion: 2
-      m_Curve:
-      - serializedVersion: 3
-        time: 0
-        value: 0.5
-        inSlope: 6.49
-        outSlope: 6.49
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 1
-        value: 4
-        inSlope: 0
-        outSlope: 0
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 2
-        value: 5
-        inSlope: 3.79
-        outSlope: 3.79
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      - serializedVersion: 3
-        time: 3
-        value: 20
-        inSlope: 26.6
-        outSlope: 26.6
-        tangentMode: 0
-        weightedMode: 0
-        inWeight: 0
-        outWeight: 0
-      m_PreInfinity: 2
-      m_PostInfinity: 2
-      m_RotationOrder: 4
+  profile: {fileID: 11400000, guid: 53dd918d9426ff24f8d6d7dc5aa414fe, type: 2}
   jumpVelocity: 6
   gravity: 9.8
   airAcceleration: 15
@@ -476,6 +294,67 @@ MonoBehaviour:
   maxPitch: 75
   invertY: 0
   lockCursorOnStart: 1
+--- !u!114 &5099618393228098402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9d47f95464b0e248b68233e21ac9817, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSFootLock
+  maxLockSpeed: 2
+  maxLockDistance: 0.35
+  releaseTime: 0.15
+  releaseStepHeight: 0.06
+  lockRotation: 1
+--- !u!114 &3427755817481038513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e4fe59dcbbfd85468f537a42da34a17, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSOrientationWarp
+  maxAngle: 45
+  smoothTime: 0.12
+  minSpeed: 0.4
+  fullSpeed: 1.5
+  upperBodyCounterRotation: 0.6
+--- !u!114 &3274302351961064912
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50f124507817410419bfbe9cd78d2a64, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSSecondaryMotion
+  banking: 1
+  bankAmount: 0.6
+  maxBankAngle: 10
+  bankSmoothTime: 0.25
+  followThrough: 1
+  followThroughAmount: 1
+  swayFrequency: 1.6
+  swayDamping: 0.4
+  lookIntoTurns: 1
+  maxLeadAngle: 30
+  leadSpineShare: 0.4
+  leadSmoothTime: 0.2
+  breathing: 1
+  breathsPerMinute: 15
+  breathAmount: 1.2
 --- !u!1001 &5533876445552089045
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -811,6 +690,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSCharacterAnimation
   moveBlendTime: 0.2
   stopBlendTime: 0.25
+  phaseAwareStop: 1
+  maxStopWait: 0.35
+  stopMinPlayRate: 0.9
   stanceBlendTime: 0.25
   gaitBlendInterpSpeed: 8
   directionBlendInterpSpeed: 10
@@ -975,6 +857,8 @@ MonoBehaviour:
   spineIdleTwistWeight: 0.2
   spineMaxTwist: 60
   enableFootIK: 1
+  plantHeightTolerance: 0.04
+  plantMinBackwardSpeed: 0.05
   ikTraceAboveFoot: 0.5
   ikTraceBelowFoot: 0.45
   maxFootTilt: 35

@@ -27,9 +27,11 @@ Epic Games.
 
 | | |
 |---|---|
-| **Gaits and stances** | Walk, run, sprint and crouch with ALS-style movement curves |
+| **Gaits and stances** | Walk, run, sprint and crouch, with spring-smoothed starts, stops and turns |
+| **Locomotion profiles** | Swap a profile asset to change the feel; Responsive, Grounded and Heavy are included |
 | **Rotation modes** | Looking direction, velocity direction and aiming, with turn in place |
-| **Animation** | Speed-matched locomotion with foot IK on slopes, stairs and uneven ground |
+| **Animation** | Speed-matched locomotion with foot IK on slopes, stairs and uneven ground, and stops that land on a planted foot |
+| **Optional modules** | Foot locking, orientation warping and secondary motion (banking, sway, breathing) as separate components |
 | **Air and landing** | Jump, fall and land, with a breakfall roll or ragdoll on hard landings |
 | **Mantle** | Low and high ledge climbs, plus an in-air ledge grab |
 | **Ragdoll** | Physics ragdoll with get-up animations from front and back |
@@ -64,6 +66,21 @@ packages. Input actions are created in code, so there is no input asset to set u
 The code compiles into the `com.schyro.als` assembly (namespace `ALSUnity`). Reference it from your own assembly
 definitions to use the character from code.
 
+### Tuning the feel
+
+- **Movement:** assign a profile from `Assets/ALS/Settings/Locomotion` to the **Profile** field of `ALSCharacter`,
+  or create your own with **Assets > Create > ALS > Locomotion Profile**. Profiles set gait speeds, how many
+  seconds it takes to speed up and to stop, and how quickly the body turns. They are assets, so changes made in
+  Play Mode are kept.
+- **Modules:** the prefab carries `ALSFootLock`, `ALSOrientationWarp` and `ALSSecondaryMotion`. Each one is
+  optional: disable or remove it to turn the feature off, and use its fields to scale it.
+
+| Module | What it does |
+|---|---|
+| `ALSFootLock` | Keeps a planted foot where it touched the ground during stops, starts and turns in place |
+| `ALSOrientationWarp` | Turns the hips and legs toward the actual movement direction between the directional clips |
+| `ALSSecondaryMotion` | Banking into turns, a springy sway when speeding up or stopping, head and chest leading into turns, breathing |
+
 ## Project layout
 
 ```
@@ -73,7 +90,7 @@ Assets/ALS/
   Animation         ALSCharacter Animator Controller
   Prefabs           ALSCharacter prefab
   Scenes            ALS_TestScene
-  Settings          Post-processing volume profile of the test scene
+  Settings          Locomotion profiles and the post-processing volume profile of the test scene
 Tools/blender       Blender scripts used to convert and prepare the animation clips
 Tools/build_unitypackage.py
                     Packs Assets/ALS into a .unitypackage without Unity
@@ -94,7 +111,8 @@ git push origin v0.1.0
 - Single player only. There is no AI, overlay states (weapons, items), first-person camera or footstep effects.
 - The animations come from CC0 libraries rather than the original ALS set. Backward clips are the forward clips
   played in reverse, and leaning and the landing dip are procedural.
-- Foot IK is basic (no foot locking), so some crouch and side-step clips slide slightly.
+- There are no start, stop or pivot clips; stops end the current stride and blend to idle from a planted foot.
+- Some crouch and side-step clips still slide slightly while moving.
 - The high mantle is a jump followed by a climb clip, without hand IK.
 - Entering ragdoll right after the character has been teleported can fling the body; a fix is planned.
 - Standalone builds have not been tested yet.
