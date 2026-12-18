@@ -51,6 +51,6 @@ blender -b --python make_backward_clips.py -- Mannequin_UAL1.fbx Locomotion_UAL1
 The script can also be run from Blender's Python console; it then clears the objects and actions of the open
 file instead of loading the factory settings, so use an empty file.
 
-After replacing an FBX, run **ALS > Rebuild Everything** in Unity so the import settings, Animator Controller,
-character prefab and test scene are regenerated. Sources and licenses are listed in
+After replacing an FBX in Unity, check its import settings (Humanoid rig, clip list, loop and root transform
+options) and the Animator Controller states that use its clips. Sources and licenses are listed in
 `THIRD_PARTY_NOTICES.md`.
