@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 47b4e3605115e54429ea183c39afdd86, type: 3}
+  m_Name: ALS_Locomotion_Responsive
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSLocomotionProfile
+  standing:
+    walkSpeed: 1.5
+    runSpeed: 4
+    sprintSpeed: 6.5
+  crouching:
+    walkSpeed: 0.9
+    runSpeed: 1.5
+    sprintSpeed: 1.5
+  accelerationTime: 0.22
+  sprintAccelerationTime: 0.5
+  decelerationTime: 0.18
+  sprintDecelerationTime: 0.35
+  landingStopScale: 0.5
+  walkTurnSpeed: 6
+  runTurnSpeed: 8
+  sprintTurnSpeed: 16
+  stoppedTurnSpeed: 0.5
+  fastCameraTurnBoost: 3

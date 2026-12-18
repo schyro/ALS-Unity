@@ -446,7 +446,11 @@ namespace ALSUnity
         private bool ShouldMove()
         {
             // Enable Movement Animations if IsMoving and HasMovementInput, or if the Speed is greater than 1.5 m/s.
-            return (character.IsMoving && character.HasMovementInput) || character.Speed > 1.5f;
+            // Once moving, input alone keeps the movement animation: reversing passes through zero speed, and
+            // dropping to idle for that moment makes the legs pop.
+            bool moving = CurrentState == AnimState.Move || CurrentState == AnimState.CrouchMove;
+            return (character.IsMoving && character.HasMovementInput) || character.Speed > 1.5f ||
+                   (moving && character.HasMovementInput);
         }
 
         private float GetBlendTime(AnimState from, AnimState to)
@@ -526,7 +530,7 @@ namespace ALSUnity
 
             // Walk -> jog -> sprint over the speed. Each blend is finished well before the next gait speed is
             // reached, so that every gait mostly shows its own clip.
-            ALSMovementSettings standing = character.standingSettings;
+            ALSMovementSettings standing = character.StandingSettings;
             float runTarget = Mathf.InverseLerp(standing.walkSpeed * 1.1f,
                 Mathf.Lerp(standing.walkSpeed, standing.runSpeed, 0.5f), speed);
             float sprintTarget = Mathf.InverseLerp(standing.runSpeed * 1.08f,
