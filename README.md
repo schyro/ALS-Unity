@@ -49,34 +49,17 @@ git clone https://github.com/schyro/ALS-Unity.git
 1. Add the cloned folder in Unity Hub and open it with 6000.7.0f1.
 2. Open `Assets/ALS/Scenes/ALS_TestScene.unity` and press **Play**.
 
-The on-screen panel lists the controls; `F1` hides it.
-
-## Controls
-
-| Action | Keyboard / mouse | Gamepad |
-|---|---|---|
-| Move | `W A S D` | Left stick |
-| Camera | Mouse | Right stick |
-| Jump / mantle / get up | `Space` | A |
-| Sprint (hold) | `Left Shift` | Left stick press |
-| Toggle walk / run | `Left Ctrl` | D-pad down |
-| Crouch (double tap: roll) | `C` or `Left Alt` | B |
-| Roll | `Q` | X |
-| Ragdoll on / off | `X` | Y |
-| Aim (hold) | Right mouse button | Left trigger |
-| Rotation mode | `1` / `2` | D-pad left / right |
-| Switch shoulder | `V` | Right stick press |
-| Reset | `R` | Select |
-
-`F1` toggles the on-screen panels and `Esc` releases the mouse.
+The controls are listed on screen while you play; `F1` hides the panels and `Esc` releases the mouse.
 
 ## Using it in your own project
 
 Everything lives in `Assets/ALS`, and it only needs the **Universal Render Pipeline** and the **Input System**
-packages. Input actions are created in code, so there is no input asset to copy.
+packages. Input actions are created in code, so there is no input asset to set up.
 
-1. Copy the `Assets/ALS` folder, with its `.meta` files, into your project's `Assets` folder.
-2. Drop `Assets/ALS/Prefabs/ALSCharacter.prefab` into a scene, or open the test scene to see it set up.
+1. Download `ALS-Unity-<version>.unitypackage` from the [latest release](https://github.com/schyro/ALS-Unity/releases/latest).
+2. In your project, choose **Assets > Import Package > Custom Package** and import it.
+3. Drop `Assets/ALS/Prefabs/ALSCharacter.prefab` into a scene, or open `Assets/ALS/Scenes/ALS_TestScene.unity` to
+   see it set up.
 
 The code compiles into the `com.schyro.als` assembly (namespace `ALSUnity`). Reference it from your own assembly
 definitions to use the character from code.
@@ -87,10 +70,23 @@ definitions to use the character from code.
 Assets/ALS/
   Scripts/Runtime   Character, animation, mantle, ragdoll, camera, input and HUD (com.schyro.als)
   Art               CC0 character, animations, materials and shaders
-  Animation         Generated Animator Controller
+  Animation         ALSCharacter Animator Controller
   Prefabs           ALSCharacter prefab
   Scenes            ALS_TestScene
+  Settings          Post-processing volume profile of the test scene
 Tools/blender       Blender scripts used to convert and prepare the animation clips
+Tools/build_unitypackage.py
+                    Packs Assets/ALS into a .unitypackage without Unity
+```
+
+## Releasing
+
+Pushing a version tag publishes a release. The [Release workflow](.github/workflows/release.yml) builds
+`ALS-Unity-<tag>.unitypackage` from `Assets/ALS` and attaches it to a GitHub Release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
 ```
 
 ## Known limitations
