@@ -1,3 +1,5 @@
+<div align="center">
+
 # ALS-Unity
 
 **A third-person locomotion system for Unity 6, inspired by the Advanced Locomotion System.**
@@ -13,6 +15,8 @@
     <td align="center"><img src="Docs/media/ragdoll.gif" alt="Ragdoll and get-up" width="280"><br><sub>Ragdoll and get-up</sub></td>
   </tr>
 </table>
+
+</div>
 
 ALS-Unity brings the feel of [ALS-Community](https://github.com/PanicPetal/ALS-Community) (Advanced Locomotion
 System V4 for Unreal Engine) to Unity. Movement, rotation, camera, mantle and animation logic were rewritten in C#
@@ -74,22 +78,14 @@ packages. Input actions are created in code, so there is no input asset to copy.
 1. Copy the `Assets/ALS` folder, with its `.meta` files, into your project's `Assets` folder.
 2. Drop `Assets/ALS/Prefabs/ALSCharacter.prefab` into a scene, or open the test scene to see it set up.
 
-The code compiles into two assemblies: `com.schyro.als` for runtime code (namespace `ALSUnity`) and
-`com.schyro.als.editor` for the editor builders. Reference `com.schyro.als` from your own assembly definitions to
-use the character from code.
+The code compiles into the `com.schyro.als` assembly (namespace `ALSUnity`). Reference it from your own assembly
+definitions to use the character from code.
 
-## How it is built
-
-The scene, character prefab and Animator Controller are generated from code, so they stay reproducible. After
-changing a builder or an import setting, regenerate them from the **ALS** menu:
-
-- **ALS > Rebuild Everything** runs every step in order.
-- **ALS > Build Steps** runs a single step.
+## Project layout
 
 ```
 Assets/ALS/
   Scripts/Runtime   Character, animation, mantle, ragdoll, camera, input and HUD (com.schyro.als)
-  Scripts/Editor    Model import, Animator, prefab and scene builders (com.schyro.als.editor)
   Art               CC0 character, animations, materials and shaders
   Animation         Generated Animator Controller
   Prefabs           ALSCharacter prefab
