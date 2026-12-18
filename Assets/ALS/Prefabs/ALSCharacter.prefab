@@ -14,6 +14,7 @@ GameObject:
   - component: {fileID: 1001401512490651205}
   - component: {fileID: 7241773982391430694}
   - component: {fileID: 2617806044465912595}
+  - component: {fileID: 5099618393228098402}
   m_Layer: 2
   m_Name: ALSCharacter
   m_TagString: Untagged
@@ -291,6 +292,22 @@ MonoBehaviour:
   maxPitch: 75
   invertY: 0
   lockCursorOnStart: 1
+--- !u!114 &5099618393228098402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7131359037165744328}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9d47f95464b0e248b68233e21ac9817, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSFootLock
+  maxLockSpeed: 2
+  maxLockDistance: 0.35
+  releaseTime: 0.15
+  lockRotation: 1
 --- !u!1001 &5533876445552089045
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -626,6 +643,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: com.schyro.als::ALSUnity.ALSCharacterAnimation
   moveBlendTime: 0.2
   stopBlendTime: 0.25
+  phaseAwareStop: 1
+  maxStopWait: 0.35
   stanceBlendTime: 0.25
   gaitBlendInterpSpeed: 8
   directionBlendInterpSpeed: 10
@@ -790,6 +809,8 @@ MonoBehaviour:
   spineIdleTwistWeight: 0.2
   spineMaxTwist: 60
   enableFootIK: 1
+  plantHeightTolerance: 0.04
+  plantMaxSpeed: 0.6
   ikTraceAboveFoot: 0.5
   ikTraceBelowFoot: 0.45
   maxFootTilt: 35
